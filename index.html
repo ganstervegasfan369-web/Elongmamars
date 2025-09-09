@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Elongma + Doge vs Bear on Mars</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      margin:0; padding:0; overflow:hidden;
+      background: #1f1f2e;
+      color: #fff;
+      font-family: Arial, Helvetica, sans-serif;
+      text-align: center;
+    }
+    canvas {
+      display: block;
+      margin: 16px auto;
+      background: #251f3e;
+      border: 4px solid #ffcc00;
+      border-radius: 12px;
+    }
+    #score {
+      font-size: 24px;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="score">Score: 0</div>
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+  
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+
+    // Images
+    const elongmaImg = new Image();
+    elongmaImg.src = 'https://black-labour-buzzard-448.mypinata.cloud/ipfs/bafybeiddmwvy45g4zsxgngsiihxq7tztvjenjkt5utrdgwla5vhxnihmp4';
+
+    const dogeImg = new Image();
+    dogeImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Doge.svg/600px-Doge.svg.png'; // public domain Doge logo from Wikimedia (check) 3
+
+    const bearEmoji = "🐻"; // Simple bear emoji; optionally you can use a PNG
+
+    // Sounds
+    const shootSound = new Audio('https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg');
+    const hitSound = new Audio('https://actions.google.com/sounds/v1/cartoon/metal_hit_and_fall.ogg');
+    const missSound = new Audio('https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg');
+
+    let score = 0;
+
+    const player = {
+      x: 100,
+      y: H - 120,
+      w: 80,
+      h: 80,
+      draw() {
+        // draw Elongma logo
+        ctx.drawImage(elongmaImg, this.x, this.y, this.w, this.h);
+        // draw Doge beside
+        ctx.drawImage(dogeImg, this.x - 80, this.y + 20, 60, 60);
+      }
+    };
+
+    class Rocket {
+      constructor() {
+        this.x = player.x + player.w;
+        this.y = player.y + player.h/2 - 8;
+        this.w = 16; this.h = 16;
+        this.speed = 9;
+      }
+      update() {
+        this.x += this.speed;
+      }
+      draw() {
+        ctx.fillStyle = '#ffdd00';
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y);
+        ctx.lineTo(this.x - this.w, this.y - this.h/2);
+        ctx.lineTo(this.x - this.w, this.y + this.h/2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    class Bear {
+      constructor() {
+        this.x = W + 40;
+        this.y = H - 100;
+        this.vx = -3 - Math.random()*1.5;
+        this.size = 70 + Math.random()*30;
+      }
+      update() {
+        this.x += this.vx;
+      }
+      draw() {
+        ctx.font = `${this.size}px serif`;
+        ctx.fillText(bearEmoji, this.x, this.y + this.size/2);
+      }
+    }
+
+    const rockets = [];
+    const bears = [];
+
+    canvas.addEventListener('click', () => {
+      shootSound.play();
+      rockets.push(new Rocket());
+    });
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        shootSound.play();
+        rockets.push(new Rocket());
+      }
+    });
+
+    function gameLoop() {
+      ctx.clearRect(0,0,W,H);
+
+      // background stars
+      ctx.fillStyle = '#0e0e1a';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#444';
+      for (let i = 0; i < 60; i++) {
+        const sx = Math.random()*W;
+        const sy = Math.random() * (H-100);
+        ctx.fillRect(sx, sy, 2,2);
+      }
+
+      player.draw();
+
+      // spawn bears
+      if (Math.random() < 0.02) {
+        bears.push(new Bear());
+      }
+
+      // update rockets
+      rockets.forEach((r, ri) => {
+        r.update();
+        r.draw();
+        if (r.x > W) {
+          rockets.splice(ri,1);
+        }
+      });
+
+      // update bears & collisions
+      bears.forEach((b, bi) => {
+        b.update();
+        b.draw();
+
+        // check collision with rockets
+        rockets.forEach((r, ri) => {
+          if (r.x > b.x && r.x < b.x + b.size && 
+              r.y > b.y && r.y < b.y + b.size) {
+            // hit
+            hitSound.play();
+            score += 1;
+            document.getElementById('score').innerText = 'Score: ' + score;
+            // remove rocket & bear
+            rockets.splice(ri, 1);
+            bears.splice(bi, 1);
+          }
+        });
+
+        // if bear reaches left side (you miss)
+        if (b.x + b.size < 0) {
+          missSound.play();
+          score = Math.max(0, score - 1);
+          document.getElementById('score').innerText = 'Score: ' + score;
+          bears.splice(bi,1);
+        }
+      });
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Start after images load
+    elongmaImg.onload = () => {
+      dogeImg.onload = () => {
+        gameLoop();
+      };
+    };
+  </script>
+</body>
+    </html>
